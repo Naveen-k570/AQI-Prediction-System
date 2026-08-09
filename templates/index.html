@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Air Quality Prediction</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #fafafa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            line-height: 1;
+        }
+
+        .container {
+            width: min(400px, 100%);
+            background: #fff;
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1a1a1a;
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        .form-grid {
+            display: grid;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.15s;
+            background: #fff;
+        }
+
+        input:focus {
+            border-color: #0066cc;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+        }
+
+        input::placeholder {
+            color: #666;
+        }
+
+        button {
+            width: 100%;
+            background: #0066cc;
+            color: white;
+            font-size: 14px;
+            font-weight: 500;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: background-color 0.15s;
+        }
+
+        button:hover:not(:disabled) {
+            background: #0052a3;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 16px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            border-left: 4px solid #0066cc;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+        }
+
+        .quality-label {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .aq-good { color: #22c55e; }
+        .aq-satisfactory { color: #eab308; }
+        .aq-moderate { color: #f97316; }
+        .aq-poor { color: #ef4444; }
+        .aq-very-poor { color: #8b5cf6; }
+
+        .loading {
+            opacity: 0.7;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Air Quality Prediction</h1>
+
+        <form id="predictionForm">
+            <div class="form-grid">
+                <input type="number" name="T" placeholder="Temperature (°C)" required>
+                <input type="number" name="TM" placeholder="Max Temperature (°C)" required>
+                <input type="number" name="Tm" placeholder="Min Temperature (°C)" required>
+                <input type="number" name="SLP" placeholder="Sea Level Pressure (hPa)" required>
+                <input type="number" name="H" placeholder="Humidity (%)" required>
+                <input type="number" step="0.1" name="VV" placeholder="Visibility (km)" required>
+                <input type="number" step="0.1" name="V" placeholder="Wind Speed (km/h)" required>
+                <input type="number" name="VM" placeholder="Max Wind Speed (km/h)" required>
+            </div>
+            
+            <button type="submit" id="submitBtn">Predict Air Quality</button>
+        </form>
+
+        <div id="result" class="result">
+            <div id="qualityOutput" class="quality-label"></div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('predictionForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const result = document.getElementById('result');
+        const qualityOutput = document.getElementById('qualityOutput');
+
+        // Mock prediction function (replace with actual API call)
+        function predictAirQuality(data) {
+            const {T, TM, Tm, SLP, H, VV, V, VM} = data;
+            
+            let score = 0;
+            
+            // Temperature factors
+            if (T > 35 || T < 5) score += 20;
+            else if (T > 30 || T < 10) score += 10;
+            
+            // Humidity factor
+            if (H > 80) score += 15;
+            else if (H > 60) score += 5;
+            
+            // Visibility factor
+            if (VV < 2) score += 25;
+            else if (VV < 5) score += 15;
+            else if (VV < 8) score += 5;
+            
+            // Wind speed factor
+            if (V < 2) score += 20;
+            else if (V < 5) score += 10;
+            
+            // Pressure factor
+            if (SLP < 1010) score += 10;
+            
+            if (score <= 10) return { quality: 'Good', className: 'aq-good' };
+            else if (score <= 25) return { quality: 'Satisfactory', className: 'aq-satisfactory' };
+            else if (score <= 40) return { quality: 'Moderate', className: 'aq-moderate' };
+            else if (score <= 60) return { quality: 'Poor', className: 'aq-poor' };
+            else return { quality: 'Very Poor', className: 'aq-very-poor' };
+        }
+
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(form);
+            const data = {};
+            
+            for (let [key, value] of formData.entries()) {
+                data[key] = parseFloat(value);
+            }
+            
+            // Basic validation
+            if (data.H < 0 || data.H > 100) {
+                alert('Humidity must be between 0 and 100');
+                return;
+            }
+            
+            if (data.TM < data.Tm) {
+                alert('Max temperature must be greater than or equal to min temperature');
+                return;
+            }
+            
+            // Show loading state
+            submitBtn.textContent = 'Predicting...';
+            submitBtn.disabled = true;
+            form.classList.add('loading');
+            
+            // Simulate API delay for better UX
+            setTimeout(() => {
+                const prediction = predictAirQuality(data);
+                
+                qualityOutput.textContent = `Air Quality: ${prediction.quality}`;
+                qualityOutput.className = `quality-label ${prediction.className}`;
+                result.classList.add('show');
+                
+                // Reset form state
+                submitBtn.textContent = 'Predict Air Quality';
+                submitBtn.disabled = false;
+                form.classList.remove('loading');
+            }, 800);
+        });
+    </script>
+</body>
+</html>
